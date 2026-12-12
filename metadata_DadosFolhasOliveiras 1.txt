@@ -1,0 +1,18 @@
+METADADOS: DadosFolhasOliveiras 1.xlsx
+Grupo AC: Inês Estrela (64719), José Valente (63460), Laura Bettencourt (63515), Mª Inês Miranda (63499)
+
+Descrição geral
+Dados do comprimento de folhas de oliveira (Olea europaea) recolhidos no Campo Grande (Lisboa).
+Desenho: 7 árvores x 6 ramos por árvore (3 zonas da copa x interior/exterior) x 3 folhas por ramo (base, meio, ponta).
+Total: 126 observações (uma linha por folha).
+Valores em falta: nenhum.
+
+Variáveis
+comprimento_cm  - Variável resposta (contínua). Comprimento da folha, em cm, medido com paquímetro, da base do limbo até à ponta.
+posicao_copa    - Explicativa (binária). Posição do ramo na copa: interior (junto ao tronco) ou exterior (periferia).
+posicao_folha   - Explicativa (categórica). Posição da folha ao longo do ramo: base, meio ou ponta.
+altura_m        - Explicativa (contínua). Altura ao solo a que a folha foi amostrada, em metros, medida com fita métrica.
+arvore_id       - Identificador da árvore (A1 a A7).
+ramo_id         - Identificador do ramo (6 por árvore, 42 no total; aninhados nas árvores).
+folha_id        - Identificador único da folha (3 por ramo).
+zona_copa       - Zona vertical da copa onde está o ramo: inferior, média ou superior. Relacionada com altura_m.
