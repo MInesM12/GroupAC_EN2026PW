@@ -1,0 +1,236 @@
+---
+title: 'Practical work: O comprimento das folhas de oliveira (cm) (*Olea europaea*) está associado à exposição solar, à altura em relação ao solo (m) e à posição no ramo (base, meio, ponta)?'
+subtitle: "Variação do comprimento da folha da oliveira (*Olea europaea*) dentro da copa"
+author: "Group AC: Inês Estrela, José Valente, Laura Bettencourt and Mª Inês Miranda"
+date: today
+date-format: "D MMMM YYYY"
+toc: true
+number-sections: true
+colorlinks: true
+format:
+  html:
+    code-fold: true
+    html-math-method: katex
+    self-contained: true
+  pdf:
+    echo: false
+    geometry:
+      - top=30mm
+      - left=20mm
+  docx: 
+    echo: false
+editor: visual
+csl: mee.csl
+bibliography: ENrefs.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+```
+
+# Introdução (3/20)
+
+Numa árvore, nem todas as folhas têm o mesmo tamanho, uma vez que não crescem todas em condições iguais.Por exemplo, uma folha à sombra, junto ao tronco, não cresce nas mesmas condições de uma folha exposta ao sol e ao vento na periferia da copa, e a árvore pode responder a essas diferenças alterando as suas folhas. A oliveira (*Olea europaea*) é uma árvore típica da região mediterrânica, com grande valor ecológico e económico. Como as suas folhas são estreitas e se medem facilmente sem prejudicar a planta, a oliveira é uma boa espécie para estudar a variação do comprimento da folha dentro da copa e entre árvores[@Popovic2024]. Neste trabalho recolhemos folhas de oliveiras no Campo Grande, em Lisboa, para perceber se o comprimento da folha depende da sua posição na copa (interior ou exterior), da sua posição ao longo do ramo (base, meio ou ponta) e da altura a que se encontra do solo.
+
+## A questão (1/20)
+
+**O comprimento das folhas de oliveira (cm) (*Olea europaea*) está associado à exposição solar, à altura em relação ao solo (m) e à posição no ramo (base, meio, ponta)?**
+
+## Dados (1/20)
+
+Ficheiros entregues:
+
+- the data .xlsx: `DadosFolhasOliveiras 1.xlsx`
+- the metadata .txt: `metadata_DadosFolhasOliveiras 1.txt`
+- this report compiled as a .pdf / .docx: `Report_GroupAC.pdf` / `Report_GroupAC.docx`
+
+Todos os dados e código estão alojados no repositório GitHub `GroupAC_EN2026PW` (<https://github.com/MInesM12/GroupAC_EN2026PW>).
+
+Variáveis recolhidas (uma linha por folha, 126 folhas):
+
+- Y resposta (contínua): `comprimento_cm` – comprimento da folha em cm, medido com um paquímetro da base do limbo até à ponta.
+
+- X1 explicativa (binária): `posicao_copa` – posição do ramo na copa: *interior* (junto ao tronco, à sombra) ou *exterior* (periferia, exposto ao sol).
+
+- X2 explicativa (categórica): `posicao_folha` – posição da folha ao longo do ramo: *base*, *meio* ou *ponta*.
+
+- X3 explicativa (contínua): `altura_m` – altura ao solo (m) a que a folha foi amostrada, medida com fita métrica.
+
+Variáveis adicionais:
+
+- Adicional 1 (categórica): `arvore_id` – identificação da árvore (A1–A7, 7 árvores).
+
+- Adicional 2 (categórica): `ramo_id` – identificação do ramo (6 ramos por árvore, 42 no total; os ramos estão agrupados nas árvores).
+
+- Adicional 3 (categórica): `folha_id` – identificação única da folha (3 folhas por ramo).
+
+- Adicional 4 (categórica): `zona_copa` – zona vertical da copa onde está o ramo: *inferior*, *média* ou *superior*. Está fortemente relacionada com `altura_m`.
+
+# Métodos (3/20)
+
+As oliveiras foram amostradas no Campo Grande (Lisboa). Foram amostradas 7 árvores e, em cada uma, selecionamos 6 ramos com um desenho estratificado: 3 zonas verticais da copa (inferior, média, superior), cada uma com um ramo interior e um exterior. Em cada ramo mediram-se exatamente 3 folhas, uma na base, uma no meio e uma na ponta, o que dá 7 × 6 × 3 = 126 folhas num desenho balanceado. A estratificação garante que todas as combinações estão representadas em cada árvore, pelo que a posição e a altura não se confundem com diferenças entre árvores. Os ramos e as folhas foram escolhidos sem atender ao aspeto da folha, para evitar escolhas subjetivas do observador. Registou-se a altura de cada folha ao solo e mediu-se o comprimento com um paquímetro.
+
+As folhas estão agrupadas nos ramos, e os ramos nas árvores, pelo que não são independentes. Por isso escolhemos análises que respeitam isso mesmo. Os ramos interior e exterior da mesma árvore e zona foram comparados com um teste t emparelhado sobre as médias por ramo (21 pares). A posição da folha ao longo do ramo foi analisada com um modelo linear misto com árvore e ramo (agrupado) como efeitos aleatórios, sobre o logaritmo do comprimento porque os resíduos do comprimento sem transformação se afastaram da normalidade, seguido de comparações de Tukey; um teste de Kruskal-Wallis serviu de verificação. A altura foi analisada com um modelo linear misto com os mesmos efeitos aleatórios. A normalidade foi verificada com testes de Shapiro-Wilk. Todas as análises foram feitas em R.
+
+## Leitura dados (1/20)
+
+```{r}
+#| label: read-data
+#| output: false
+dados <- read_excel("DadosFolhasOliveiras 1.xlsx", range = "C3:J129") |>
+  mutate(
+    arvore_id     = factor(arvore_id),
+    ramo_id       = factor(ramo_id),
+    zona_copa     = factor(zona_copa),
+    posicao_copa  = factor(posicao_copa, levels = c("interior", "exterior")),
+    posicao_folha = factor(posicao_folha, levels = c("base", "meio", "ponta"))
+  )
+
+str(dados)
+```
+
+# Análise Exploratória dos dados (4/20)
+
+Primeiro calculámos estatísticas descritivas do comprimento da folha (mínimo, máximo, média e desvio-padrão), para o conjunto dos dados e separadamente para cada grupo das variáveis explicativas. Depois, para cada relação (posição na copa, posição no ramo e altura ao solo), fizemos um gráfico e um teste estatístico.
+
+```{r}
+#| label: summaries
+#| output: false
+summary(dados$comprimento_cm)
+
+dados |> group_by(posicao_copa) |>
+  summarise(n = n(), media = mean(comprimento_cm), dp = sd(comprimento_cm),
+            min = min(comprimento_cm), max = max(comprimento_cm))
+
+dados |> group_by(posicao_folha) |>
+  summarise(n = n(), media = mean(comprimento_cm), dp = sd(comprimento_cm),
+            min = min(comprimento_cm), max = max(comprimento_cm))
+
+cor(dados$altura_m, dados$comprimento_cm)
+```
+
+O comprimento da folha variou entre 2,16 e 8,04 cm (média de 4,63 cm). As médias foram 4,52 cm (interior) e 4,73 cm (exterior), e 4,17 cm (base), 4,73 cm (meio) e 4,98 cm (ponta). O comprimento correlacionou-se fracamente com a altura (r = 0,27).
+
+## Comprimento da folha e posição na copa (X1)
+
+H0: a diferença média de comprimento entre os ramos exterior e interior da mesma árvore e zona é zero. H1: a diferença não é zero.
+
+```{r}
+#| label: fig-x1
+#| fig-cap: "Comprimento da folha da oliveira (cm) no interior e no exterior da copa (n = 63 folhas por grupo)."
+boxplot(comprimento_cm ~ posicao_copa, data = dados,
+        xlab = "Posição na copa",
+        ylab = "Comprimento da folha (cm)",
+        col = c("lightgreen", "lightblue"),
+        main = "Comprimento das folhas por posição na copa")
+```
+
+```{r}
+#| label: test-x1
+#| output: false
+
+ramos <- dados |>
+  group_by(arvore_id, zona_copa, posicao_copa) |>
+  summarise(comp = mean(comprimento_cm), .groups = "drop")
+pares <- pivot_wider(ramos, names_from = posicao_copa, values_from = comp)
+
+shapiro.test(pares$exterior - pares$interior)              
+t.test(pares$exterior, pares$interior, paired = TRUE)      
+```
+
+O comprimento da folha não diferiu entre os ramos exterior e interior da mesma árvore e zona da copa (t emparelhado sobre as médias por ramo: t = 0,94, gl = 20, p = 0,357; diferença média = 0,21 cm). As diferenças eram aproximadamente normais (Shapiro-Wilk, p = 0,084). Não se rejeita H0.
+
+## Comprimento da folha e posição da folha no ramo (X2)
+
+H0: o comprimento da folha é igual na base, no meio e na ponta do ramo. H1: pelo menos uma posição difere.
+
+```{r}
+#| label: fig-x2
+#| fig-cap: "Comprimento da folha da oliveira (cm) segundo a posição da folha ao longo do ramo: base, meio e ponta (n = 42 folhas por grupo)."
+boxplot(comprimento_cm ~ posicao_folha, data = dados,
+        col = c("lightgreen", "lightblue", "yellow"),
+        xlab = "Posição no ramo",
+        ylab = "Comprimento da folha (cm)",
+        main = "Comprimento das folhas por posição no ramo")
+```
+
+```{r}
+#| label: test-x2
+#| output: false
+mm2 <- lmer(comprimento_cm ~ posicao_folha + (1 | arvore_id/ramo_id), data = dados)
+shapiro.test(resid(mm2))                  
+
+mm2log <- lmer(log(comprimento_cm) ~ posicao_folha + (1 | arvore_id/ramo_id), data = dados)
+shapiro.test(resid(mm2log))               
+anova(mm2log)                             
+emmeans(mm2log, pairwise ~ posicao_folha) 
+
+```
+
+Os resíduos do modelo misto com o comprimento sem transformação afastaram-se da normalidade (Shapiro-Wilk, p = 0,002), mas com o logaritmo do comprimento os pressupostos foram cumpridos. O comprimento da folha diferiu entre as posições ao longo do ramo (modelo linear misto sobre log(comprimento): F(2, 117) = 7,95, p \< 0,001). As comparações de Tukey mostraram que as folhas da base (média = 4,17 cm) eram mais curtas do que as do meio (4,73 cm; p = 0,015) e as da ponta (4,98 cm; p \< 0,001), enquanto as do meio e da ponta não diferiram (p = 0,59). Rejeita-se H0.
+
+## Comprimento da folha e altura ao solo (X3)
+
+H0: o declive do comprimento da folha em função da altura é zero. H1: o declive não é zero.
+
+```{r}
+#| label: fig-x3
+#| fig-cap: "Comprimento da folha da oliveira (cm) em função da altura ao solo (m) (n = 126 folhas)."
+plot(dados$altura_m, dados$comprimento_cm,
+     col = "orange",
+     pch = 19,
+     xlab = "Altura ao solo (m)",
+     ylab = "Comprimento da folha (cm)",
+     main = "Comprimento da folha em função da altura")
+
+abline(lm(comprimento_cm ~ altura_m, data = dados),
+       col = "black", lwd = 2)
+```
+
+```{r}
+#| label: test-x3
+#| output: false
+mm3 <- lmer(comprimento_cm ~ altura_m + (1 | arvore_id/ramo_id), data = dados)
+summary(mm3)
+shapiro.test(resid(mm3))
+```
+
+O comprimento da folha aumentou com a altura ao solo (modelo linear misto com árvore e ramo como efeitos aleatórios: β = 0,42 cm por metro, t = 3,13, gl = 124, p = 0,002). Os resíduos eram aproximadamente normais (Shapiro-Wilk, p = 0,55). A variância estimada entre árvores e ramos foi zero (ajuste singular), pelo que o resultado coincide com o de uma regressão linear simples. Rejeita-se H0.
+
+# Discussão (4/20)
+
+O comprimento da folha variou com a posição da folha ao longo do ramo e com a altura, mas não com a posição na copa. As folhas da ponta apresentam um comprimento maior que as da base (p \< 0,001), e as do meio também (p = 0,015), o que sugere que o tamanho da folha segue um gradiente de desenvolvimento ou de idade ao longo do ramo. O comprimento aumentou também com a altura (0,42 cm por metro, p = 0,002), embora a altura explicasse apenas 7% da variação. Os ramos interior e exterior da mesma árvore e zona não diferiram (p = 0,357); com apenas 21 pares, não nos foi possível detetar diferenças.
+
+Como as folhas estão agrupadas em ramos e árvores, usámos um teste emparelhado e modelos mistos com árvore e ramo como efeitos aleatórios. A altura e a zona da copa estão fortemente relacionadas, pelo que os seus efeitos não podem ser totalmente separados. Não quantificámos diretamente a exposição solar, usando a posição na copa como indicador e as folhas encontravam-se em diferentes fases de desenvolvimento. Fatores ambientais não controlados (água, nutrientes, temperatura, humidade) e a dificuldade de amostrar árvores muito altas também podem ter influenciado os resultados. Por fim, foram amostradas apenas sete árvores, pelo que os resultados não podem ser generalizados às oliveiras em geral.
+
+## Responder à questão (1/20)
+
+A posição da folha ao longo do ramo teve o efeito mais claro, com folhas mais compridas em direção à ponta, e a altura teve um pequeno efeito positivo. A posição na copa (interior contra exterior) não teve um efeito detetável no comprimento da folha. Em oliveiras, a expressão dos traços foliares varia ao longo da copa consoante a exposição à luz [@Escribano2016], e as folhas de sol e de sombra respondem de forma diferente à luz disponível [@RubioDeCasas2011]. A ausência de diferença no comprimento pode dever-se ao facto de a posição na copa ser um indicador pouco preciso. Estes padrões são consistentes com o tamanho da folha depender da sua posição de desenvolvimento e das condições locais de crescimento, e os resultados mantiveram-se ao considerar a estrutura agrupada da amostragem [@Popovic2024; @Zuur2016].
+
+## Se repetíssemos o trabalho (1/20)
+
+Se repetíssemos o trabalho, amostraríamos mais árvores, para poder generalizar além das nossas árvores. Mediríamos várias folhas por posição no ramo,bem como a sua idade e registaríamos a exposição à luz (por exemplo com um luxímetro) em vez de usar a posição na copa como indicador. Considerar outros fatores ambientais, fisiológicos e aperfeiçoar a recolha e a análise dos dados dariam melhores resultados.
+
+# Recolha dados
+
+*Inserir aqui 3–5 fotografias da recolha de dados, com todos os membros do grupo a aparecer em pelo menos uma.*
+
+![Figura 4: Membros do grupo a recolher dados nas oliveiras](photo1.jpeg){width="40%"}
+
+![Figura 5: Medição da altura em relação ao solo (m)](photo2.jpeg){width="40%"}
+
+![Figura 6: Membros do grupo a recolher dados das folhas nas oliveiras](photo3.jpeg){width="40%"}
+
+![Figura 7: Membro do grupo a recolher dados das folhas nas oliveiras](photo4.jpeg){width="40%"}
+
+# Referências (1/20)
+
+::: {#refs}
+:::
